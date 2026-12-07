@@ -211,6 +211,73 @@ int load_buffer(const char *operationName, void *buf, size_t len,
   return 0;
 }
 
+// Select options from the actual loader, including when the Go signature
+// sniffer cannot identify the format from the file prefix.
+static SetLoadOptionsFn file_load_options(const char *nickname) {
+  static const struct {
+    const char *prefix;
+    SetLoadOptionsFn set_options;
+  } loaders[] = {
+      {"jpegload", set_jpegload_options},
+      {"pngload", set_pngload_options},
+      {"webpload", set_webpload_options},
+      {"tiffload", set_tiffload_options},
+      {"gifload", set_gifload_options},
+      {"pdfload", set_pdfload_options},
+      {"svgload", set_svgload_options},
+      {"heifload", set_heifload_options},
+      {"jp2kload", set_jp2kload_options},
+      {"jxlload", set_jxlload_options},
+      {"magickload", set_magickload_options},
+  };
+  for (size_t i = 0; i < G_N_ELEMENTS(loaders); i++) {
+    if (g_str_has_prefix(nickname, loaders[i].prefix)) {
+      return loaders[i].set_options;
+    }
+  }
+  return NULL;
+}
+
+int load_from_file(LoadParams *params, const char *filename) {
+  const char *operationName = vips_foreign_find_load(filename);
+  if (!operationName) {
+    return 1;
+  }
+
+  VipsOperation *operation = vips_operation_new(operationName);
+  if (!operation) {
+    return 1;
+  }
+
+  if (vips_object_set(VIPS_OBJECT(operation), "filename", filename, NULL)) {
+    vips_object_unref_outputs(VIPS_OBJECT(operation));
+    g_object_unref(operation);
+    return 1;
+  }
+
+  // find_load returns a GType class name, not an operation nickname.
+  const char *nickname = vips_nickname_find(G_OBJECT_TYPE(operation));
+  SetLoadOptionsFn setLoadOptions = nickname ? file_load_options(nickname) : NULL;
+  if (setLoadOptions && setLoadOptions(operation, params)) {
+    vips_object_unref_outputs(VIPS_OBJECT(operation));
+    g_object_unref(operation);
+    return 1;
+  }
+
+  if (vips_cache_operation_buildp(&operation)) {
+    vips_object_unref_outputs(VIPS_OBJECT(operation));
+    g_object_unref(operation);
+    return 1;
+  }
+
+  g_object_get(VIPS_OBJECT(operation), "out", &params->outputImage, NULL);
+
+  vips_object_unref_outputs(VIPS_OBJECT(operation));
+  g_object_unref(operation);
+
+  return 0;
+}
+
 typedef int (*SetSaveOptionsFn)(VipsOperation *operation, SaveParams *params);
 
 int save_buffer(const char *operationName, SaveParams *params,
