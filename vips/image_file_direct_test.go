@@ -78,11 +78,21 @@ func TestLoadImageFromFileDirectUnknownPrefixOptions(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(svg), 0600))
 	params := NewImportParams()
 	params.Density.Set(144)
+	// Physical SVG units can render differently across libvips/librsvg
+	// versions. Compare loaders instead of assuming a fixed pixel size.
+	buffer, err := LoadImageFromBuffer([]byte(svg), params)
+	require.NoError(t, err)
+	defer buffer.Close()
+	defaults, err := LoadImageFromFileDirect(path, nil)
+	require.NoError(t, err)
+	defer defaults.Close()
+	require.Greater(t, buffer.Width(), defaults.Width(), "density must affect the fixture")
+	require.Greater(t, buffer.Height(), defaults.Height(), "density must affect the fixture")
 	img, err := LoadImageFromFileDirect(path, params)
 	require.NoError(t, err)
 	defer img.Close()
-	assert.Equal(t, 144, img.Width())
-	assert.Equal(t, 144, img.Height())
+	assert.Equal(t, buffer.Width(), img.Width())
+	assert.Equal(t, buffer.Height(), img.Height())
 	assert.Equal(t, ImageTypeSVG, img.OriginalFormat())
 }
 
