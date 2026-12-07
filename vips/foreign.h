@@ -74,6 +74,7 @@ typedef struct LoadParams {
 
 LoadParams create_load_params(ImageType inputFormat);
 int load_from_buffer(LoadParams *params, void *buf, size_t len);
+int load_from_file(LoadParams *params, const char *filename);
 
 typedef struct SaveParams {
   VipsImage *inputImage;
