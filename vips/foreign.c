@@ -393,6 +393,11 @@ int set_heifsave_options(VipsOperation *operation, SaveParams *params) {
                           params->heifBitdepth, "effort", params->heifEffort,
                           NULL);
   }
+
+  if (!ret && params->heifEncoder) {
+    ret = vips_object_set(VIPS_OBJECT(operation), "encoder",
+                          params->heifEncoder, NULL);
+  }
 #else
   if (!ret && params->heifEffort) {
     ret = vips_object_set(VIPS_OBJECT(operation), "speed", params->heifEffort,
@@ -418,6 +423,11 @@ int set_avifsave_options(VipsOperation *operation, SaveParams *params) {
     ret = vips_object_set(VIPS_OBJECT(operation), "bitdepth",
                           params->heifBitdepth, "effort", params->heifEffort,
                           NULL);
+  }
+
+  if (!ret && params->heifEncoder) {
+    ret = vips_object_set(VIPS_OBJECT(operation), "encoder",
+                          params->heifEncoder, NULL);
   }
 #else
   if (!ret && params->heifEffort) {
