@@ -426,12 +426,30 @@ func NewGifExportParams() *GifExportParams {
 	}
 }
 
+// HeifEncoder selects the libheif encoder plugin that libvips' heifsave uses
+// (libvips' VipsForeignHeifEncoder, the `encoder` option, libvips >= 8.13).
+// The zero value, HeifEncoderAuto, lets libheif pick the plugin with the
+// highest priority among those installed.
+type HeifEncoder int
+
+// HeifEncoder values, in the order of libvips' VipsForeignHeifEncoder.
+const (
+	HeifEncoderAuto  HeifEncoder = 0
+	HeifEncoderAom   HeifEncoder = 1
+	HeifEncoderRav1e HeifEncoder = 2
+	HeifEncoderSvt   HeifEncoder = 3
+	HeifEncoderX265  HeifEncoder = 4
+)
+
 // HeifExportParams are options when exporting a HEIF to file or buffer
 type HeifExportParams struct {
 	Quality  int
 	Bitdepth int
 	Effort   int
 	Lossless bool
+	// Encoder selects the libheif encoder plugin; HeifEncoderAuto (the zero
+	// value) keeps libheif's own choice. Ignored before libvips 8.13.
+	Encoder HeifEncoder
 
 	// Keep selects which metadata to retain (libvips's "keep" option; see
 	// ForeignKeep). The zero value leaves it unset, so StripMetadata (where
@@ -458,6 +476,10 @@ type AvifExportParams struct {
 	Bitdepth      int
 	Effort        int
 	Lossless      bool
+	// Encoder selects the libheif AV1 encoder plugin (HeifEncoderAom,
+	// HeifEncoderRav1e or HeifEncoderSvt); HeifEncoderAuto (the zero value)
+	// keeps libheif's own choice. Ignored before libvips 8.13.
+	Encoder HeifEncoder
 
 	// DEPRECATED - Use Effort instead.
 	Speed int

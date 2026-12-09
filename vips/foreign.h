@@ -123,6 +123,7 @@ typedef struct SaveParams {
   int heifBitdepth; // Bitdepth to save at for >8 bit images
   BOOL heifLossless; // Lossless compression
   int heifEffort; // CPU effort (0 - 9)
+  int heifEncoder; // VipsForeignHeifEncoder, 0 = auto (libvips >= 8.13)
 
   // TIFF
   VipsForeignTiffCompression tiffCompression;
