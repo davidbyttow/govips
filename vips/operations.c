@@ -479,9 +479,10 @@ int resize_image(VipsImage *in, VipsImage **out, double scale, gdouble vscale,
 }
 
 int thumbnail(const char *filename, VipsImage **out,
-                    int width, int height, int crop, int size) {
+              int width, int height, int crop, int size, int fail_on) {
   return vips_thumbnail(filename, out, width, "height", height,
-                              "crop", crop, "size", size, NULL);
+                        "crop", crop, "size", size,
+                        fail_on < 0 ? NULL : "fail_on", fail_on, NULL);
 }
 
 int thumbnail_image(VipsImage *in, VipsImage **out, int width, int height,
@@ -492,10 +493,11 @@ int thumbnail_image(VipsImage *in, VipsImage **out, int width, int height,
 
 int thumbnail_buffer_with_option(void *buf, size_t len, VipsImage **out,
                     int width, int height, int crop, int size,
-                    const char *option_string) {
+                    const char *option_string, int fail_on) {
   return vips_thumbnail_buffer(buf, len, out, width, "height", height,
                               "crop", crop, "size", size,
-                              "option_string", option_string, NULL);
+                              "option_string", option_string,
+                              fail_on < 0 ? NULL : "fail_on", fail_on, NULL);
 }
 
 int thumbnail_buffer(void *buf, size_t len, VipsImage **out,
