@@ -1031,6 +1031,19 @@ func vipsThumbnail(in *C.VipsImage, width, height int, crop Interesting, size Si
 	return out, nil
 }
 
+// Since libvips 8.13 the thumbnail operation has its own fail_on option.
+// Leave it unset for older versions and callers that rely on the default.
+func thumbnailFailOn(params *ImportParams) C.int {
+	if params == nil || !params.FailOnError.IsSet() || (MajorVersion == 8 && MinorVersion < 13) {
+		return -1
+	}
+	if params.FailOnError.Get() {
+		// The loader's legacy fail=true rejects warnings, too.
+		return C.VIPS_FAIL_ON_WARNING
+	}
+	return C.VIPS_FAIL_ON_NONE
+}
+
 // https://www.libvips.org/API/current/libvips-resample.html#vips-thumbnail
 func vipsThumbnailFromFile(filename string, width, height int, crop Interesting, size Size, params *ImportParams) (*C.VipsImage, ImageType, error) {
 	var out *C.VipsImage
@@ -1043,7 +1056,7 @@ func vipsThumbnailFromFile(filename string, width, height int, crop Interesting,
 	cFileName := C.CString(filenameOption)
 	defer freeCString(cFileName)
 
-	if err := C.thumbnail(cFileName, &out, C.int(width), C.int(height), C.int(crop), C.int(size)); err != 0 {
+	if err := C.thumbnail(cFileName, &out, C.int(width), C.int(height), C.int(crop), C.int(size), thumbnailFailOn(params)); err != 0 {
 		err := handleImageError(out)
 		if src, err2 := os.ReadFile(filename); err2 == nil {
 			return vipsThumbnailFromBuffer(src, width, height, crop, size, params)
@@ -1071,7 +1084,7 @@ func vipsThumbnailFromBuffer(buf []byte, width, height int, crop Interesting, si
 		cOptionString := C.CString(params.OptionString())
 		defer freeCString(cOptionString)
 
-		err = C.thumbnail_buffer_with_option(unsafe.Pointer(&src[0]), C.size_t(len(src)), &out, C.int(width), C.int(height), C.int(crop), C.int(size), cOptionString)
+		err = C.thumbnail_buffer_with_option(unsafe.Pointer(&src[0]), C.size_t(len(src)), &out, C.int(width), C.int(height), C.int(crop), C.int(size), cOptionString, thumbnailFailOn(params))
 	}
 	if err != 0 {
 		err := handleImageError(out)
