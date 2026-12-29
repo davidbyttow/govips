@@ -666,6 +666,7 @@ func newSaveParamsHEIF(in *C.VipsImage, params HeifExportParams) (C.struct_SaveP
 	p.heifLossless = C.int(boolToInt(params.Lossless))
 	p.heifBitdepth = C.int(params.Bitdepth)
 	p.heifEffort = C.int(params.Effort)
+	p.heifEncoder = C.int(params.Encoder)
 	if err := applyKeep(&p, params.Keep); err != nil {
 		return p, err
 	}
@@ -699,6 +700,7 @@ func vipsSaveAVIFToBuffer(in *C.VipsImage, params AvifExportParams) ([]byte, err
 	p.heifLossless = C.int(boolToInt(params.Lossless))
 	p.heifBitdepth = C.int(params.Bitdepth)
 	p.heifEffort = C.int(effort)
+	p.heifEncoder = C.int(params.Encoder)
 	if err := applyKeep(&p, params.Keep); err != nil {
 		return nil, err
 	}
