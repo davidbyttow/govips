@@ -185,6 +185,33 @@ if err != nil {
 os.WriteFile("photo.png", pngBuf, 0644)
 ```
 
+#### Optional fast PNG encoding
+
+For latency-sensitive conversions of single-frame, 8-bit sRGB images with
+or without alpha, build with `go build -tags fpng` and a C++11 compiler.
+The [fpng source](vips/internal/fpng) is bundled. Ordinary builds use libvips
+and do not compile C++.
+
+```go
+params := vips.NewPngExportParams()
+params.Encoder = vips.PngEncoderFast
+params.StripMetadata = true
+buf, _, err := image.ExportPng(params)
+if err != nil {
+    log.Fatal(err)
+}
+```
+
+This preserves pixel values but drops source metadata, including ICC profiles
+and EXIF orientation. Apply any required color conversion or auto-rotation
+first. Set `StripMetadata` or use `Keep: vips.ForeignKeepNone` (libvips 8.15+).
+Leave compression and filter settings at their defaults. Unsupported options
+and inputs return an error, including interlaced or palette output, dimensions
+above 65,535 and images whose worst-case PNG size exceeds 2 GiB.
+
+Output can be larger. Both `ExportPng` and `SaveToWriterPng` buffer the full
+frame and encoded PNG. Use the default encoder for incremental writes.
+
 ### 5. Crop and extract a region
 
 Pull out a specific rectangle from an image.
