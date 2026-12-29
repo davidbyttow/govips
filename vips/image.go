@@ -573,6 +573,11 @@ func NewImageFromFile(file string) (*ImageRef, error) {
 	return LoadImageFromFile(file, nil)
 }
 
+// NewImageFromFileDirect calls LoadImageFromFileDirect with default import settings.
+func NewImageFromFileDirect(file string) (*ImageRef, error) {
+	return LoadImageFromFileDirect(file, nil)
+}
+
 // LoadImageFromFile loads an image from file and creates a new ImageRef
 func LoadImageFromFile(file string, params *ImportParams) (*ImageRef, error) {
 	buf, err := os.ReadFile(file)
@@ -582,6 +587,32 @@ func LoadImageFromFile(file string, params *ImportParams) (*ImageRef, error) {
 
 	govipsLog("govips", LogLevelDebug, fmt.Sprintf("creating imageRef from file %s", file))
 	return LoadImageFromBuffer(buf, params)
+}
+
+// LoadImageFromFileDirect loads an image through libvips' file loader and creates a new ImageRef.
+// Unlike LoadImageFromFile, it does not retain the original file bytes on the ImageRef.
+// The source file must remain unchanged and readable until the returned ImageRef and any
+// copies are closed, because libvips may read from the file lazily. Decode errors may surface
+// during later operations that evaluate pixels. params may be nil for default import settings.
+func LoadImageFromFileDirect(file string, params *ImportParams) (*ImageRef, error) {
+	if err := startupIfNeeded(); err != nil {
+		return nil, err
+	}
+
+	if params == nil {
+		params = NewImportParams()
+	}
+
+	govipsLog("govips", LogLevelDebug, fmt.Sprintf("creating imageRef from direct file load %s", file))
+	vipsImage, currentFormat, originalFormat, err := vipsLoadFromFile(file, params)
+	if err != nil {
+		return nil, err
+	}
+
+	ref := newImageRef(vipsImage, currentFormat, originalFormat, nil)
+
+	govipsLog("govips", LogLevelDebug, fmt.Sprintf("created imageRef %p", ref))
+	return ref, nil
 }
 
 // NewImageFromBuffer loads an image buffer and creates a new Image

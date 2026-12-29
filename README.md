@@ -94,6 +94,32 @@ if err != nil {
 os.WriteFile("output.jpg", buf, 0644)
 ```
 
+For large local files, `LoadImageFromFileDirect` uses libvips' native file loader
+without reading the entire compressed file into a Go byte slice. It keeps pixel
+evaluation lazy, including random-access region reads where the codec supports
+them (for example, tiled TIFF):
+
+```go
+params := vips.NewImportParams()
+params.Access.Set(vips.AccessRandom)
+image, err := vips.LoadImageFromFileDirect("large.tif", params)
+if err != nil {
+	log.Fatal(err)
+}
+defer image.Close()
+if err := image.ExtractArea(1024, 1024, 256, 256); err != nil {
+	log.Fatal(err)
+}
+// Export or otherwise evaluate the pixels before closing image.
+```
+
+Keep the file unchanged and readable until the image and its copies are closed.
+Decode errors can occur when pixels are evaluated, not just when the image is
+opened. `NewImageFromFileDirect(path)` uses default import settings.
+`LoadImageFromFile` retains its existing buffered behavior. `LoadImageFromReader`
+is useful for streams, but its random-access mode materializes the decoded image
+in memory or a scratch file before returning.
+
 ### 2. Resize an image
 
 Scale an image down by 50% using the Lanczos3 kernel (the sharpest option).
