@@ -268,7 +268,9 @@ int load_from_file(LoadParams *params, const char *filename) {
     return 1;
   }
 
-  if (vips_cache_operation_buildp(&operation)) {
+  // A path can refer to a different file on the next load. Build a fresh
+  // lazy loader so the operation cache cannot return a previous image.
+  if (vips_object_build(VIPS_OBJECT(operation))) {
     vips_object_unref_outputs(VIPS_OBJECT(operation));
     g_object_unref(operation);
     return 1;
