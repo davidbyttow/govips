@@ -556,6 +556,16 @@ func newSaveParamsPNG(in *C.VipsImage, params PngExportParams) (C.struct_SavePar
 	if err := applyKeep(&p, params.Keep); err != nil {
 		return p, err
 	}
+	switch params.Encoder {
+	case PngEncoderDefault:
+	case PngEncoderFast:
+		if err := validateFastPNG(in, params); err != nil {
+			return p, err
+		}
+		p.pngFast = 1
+	default:
+		return p, fmt.Errorf("unknown PNG encoder: %d", params.Encoder)
+	}
 	return p, nil
 }
 
@@ -802,6 +812,9 @@ func vipsSaveVips(in *C.VipsImage, filename string) error {
 }
 
 func vipsSaveToBuffer(params C.struct_SaveParams) ([]byte, error) {
+	if params.pngFast != 0 {
+		return saveFastPNG(params.inputImage)
+	}
 	if err := C.save_to_buffer(&params); err != 0 {
 		return nil, handleSaveBufferError(params.outputBuffer)
 	}

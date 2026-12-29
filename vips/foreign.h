@@ -99,6 +99,7 @@ typedef struct SaveParams {
   int jpegQuantTable;
 
   // PNG
+  BOOL pngFast;
   int pngCompression;
   VipsForeignPngFilter pngFilter;
   BOOL pngPalette;

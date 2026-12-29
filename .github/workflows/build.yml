@@ -32,3 +32,6 @@ jobs:
 
       - name: Test
         run: go test -v ./...
+
+      - name: Test optional PNG encoder
+        run: go test -tags fpng -run '^Test(PngEncoder|ValidSize)' ./vips ./vips/internal/fpng

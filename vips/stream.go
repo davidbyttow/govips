@@ -645,7 +645,8 @@ func (r *ImageRef) SaveToWriterJpeg(w io.Writer, params *JpegExportParams) error
 // SaveToWriterPng streams the image to w as PNG with the full set of PNG
 // export options (Palette, Dither, Bitdepth, Filter, ...). Behaves like
 // SaveToWriter; params may be nil for defaults. Output is byte-identical
-// to ExportPng.
+// to ExportPng. PngEncoderFast buffers the complete image and writes
+// the resulting PNG in one call.
 func (r *ImageRef) SaveToWriterPng(w io.Writer, params *PngExportParams) error {
 	if params == nil {
 		params = NewPngExportParams()
@@ -718,7 +719,7 @@ func (r *ImageRef) SaveToWriterGif(w io.Writer, params *GifExportParams) error {
 
 // saveToWriter is the shared core of SaveToWriter and its typed
 // variants: it locks the image, builds the C save params via
-// buildParams, and runs the streaming (or, for TIFF, buffered) save.
+// buildParams, and runs the streaming or buffered save.
 func (r *ImageRef) saveToWriter(w io.Writer, format ImageType, buildParams func(*C.VipsImage) (C.struct_SaveParams, func(), error)) error {
 	if w == nil {
 		return errors.New("writer is nil")
@@ -740,11 +741,9 @@ func (r *ImageRef) saveToWriter(w io.Writer, format ImageType, buildParams func(
 
 	incOpCounter("save_" + ImageTypes[format] + "_target")
 
-	if format == ImageTypeTIFF {
-		// libtiff requires a seekable, readable output stream (it
-		// rewrites IFD offsets after encoding), which a plain io.Writer
-		// cannot provide. Encode through the buffer path and emit a
-		// single write; the bytes are identical to ExportTiff.
+	if format == ImageTypeTIFF || saveParams.pngFast != 0 {
+		// TIFF needs seekable output and fpng produces a complete buffer.
+		// Reuse the buffer encoder so the bytes match the typed Export method.
 		buf, err := vipsSaveToBuffer(saveParams)
 		if err != nil {
 			var ioErr error
@@ -755,7 +754,11 @@ func (r *ImageRef) saveToWriter(w io.Writer, format ImageType, buildParams func(
 			}
 			return wrapStreamError("streaming save", err, ioErr)
 		}
-		if _, err := w.Write(buf); err != nil {
+		n, err := w.Write(buf)
+		if err == nil && n != len(buf) {
+			err = io.ErrShortWrite
+		}
+		if err != nil {
 			return fmt.Errorf("streaming save: writer error: %w", err)
 		}
 		return nil

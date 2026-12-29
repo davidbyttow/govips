@@ -272,6 +272,19 @@ func NewJpegExportParams() *JpegExportParams {
 	}
 }
 
+// PngEncoder selects a PNG implementation.
+type PngEncoder int
+
+const (
+	// PngEncoderDefault uses libvips and supports all PNG options.
+	PngEncoderDefault PngEncoder = iota
+	// PngEncoderFast uses fpng for single-frame 8-bit sRGB images with
+	// three or four bands. Build with -tags fpng and set StripMetadata
+	// or Keep: ForeignKeepNone. The encoder buffers the entire image,
+	// chooses its own compression and filters, and may produce larger files.
+	PngEncoderFast
+)
+
 // PngExportParams are options when exporting a PNG to file or buffer
 type PngExportParams struct {
 	StripMetadata bool
@@ -290,6 +303,11 @@ type PngExportParams struct {
 	// StripMetadata. Requires libvips 8.15+; saving returns an error if Keep
 	// is set on an older libvips.
 	Keep ForeignKeep
+
+	// Encoder defaults to PngEncoderDefault. With PngEncoderFast leave
+	// compression and filter at their zero or constructor values. Only
+	// non-interlaced, non-paletted 8-bit output is supported.
+	Encoder PngEncoder
 }
 
 // NewPngExportParams creates default values for an export of a PNG image.
