@@ -824,6 +824,72 @@ func TestImageRef_DrawRect_GreyAlpha(t *testing.T) {
 	assert.Equal(t, []float64{128, 255}, point)
 }
 
+// The 8-bit background colour has to match the band count and the bit depth of
+// the image, whatever kind of image was loaded.
+func TestImageRef_BackgroundColor(t *testing.T) {
+	require.NoError(t, Startup(nil))
+
+	for _, tt := range []struct {
+		name  string
+		space Interpretation
+		alpha bool
+		want  []float64 // R: 255, G: 128, B: 0, A: 255
+	}{
+		{"grey", InterpretationBW, false, []float64{255}},
+		{"grey alpha", InterpretationBW, true, []float64{255, 255}},
+		{"rgb", InterpretationSRGB, false, []float64{255, 128, 0}},
+		{"rgb alpha", InterpretationSRGB, true, []float64{255, 128, 0, 255}},
+		{"grey 16 bit", InterpretationGrey16, false, []float64{65535}},
+		{"grey alpha 16 bit", InterpretationGrey16, true, []float64{65535, 65535}},
+		{"rgb 16 bit", InterpretationRGB16, false, []float64{65535, 32896, 0}},
+		{"rgb alpha 16 bit", InterpretationRGB16, true, []float64{65535, 32896, 0, 65535}},
+	} {
+		// newImage returns a black 4x4 image.
+		newImage := func(t *testing.T) *ImageRef {
+			img, err := Black(4, 4)
+			require.NoError(t, err)
+			t.Cleanup(img.Close)
+			require.NoError(t, img.ToColorSpace(InterpretationSRGB))
+			require.NoError(t, img.ToColorSpace(tt.space))
+			if tt.alpha {
+				require.NoError(t, img.AddAlpha())
+			}
+			require.Equal(t, len(tt.want), img.Bands())
+			return img
+		}
+		color := &ColorRGBA{R: 255, G: 128, B: 0, A: 255}
+
+		t.Run("EmbedBackgroundRGBA "+tt.name, func(t *testing.T) {
+			img := newImage(t)
+			require.NoError(t, img.EmbedBackgroundRGBA(2, 2, 8, 8, color))
+			point, err := img.GetPoint(0, 0)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, point)
+		})
+
+		t.Run("Insert "+tt.name, func(t *testing.T) {
+			img := newImage(t)
+			require.NoError(t, img.Insert(newImage(t), 6, 6, true, color))
+			point, err := img.GetPoint(9, 0)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, point)
+		})
+
+		if !tt.alpha {
+			continue
+		}
+
+		t.Run("Flatten "+tt.name, func(t *testing.T) {
+			img := newImage(t)
+			require.NoError(t, img.Embed(2, 2, 8, 8, ExtendBlack))
+			require.NoError(t, img.Flatten(&Color{R: 255, G: 128, B: 0}))
+			point, err := img.GetPoint(0, 0)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want[:len(tt.want)-1], point)
+		})
+	}
+}
+
 // A failed DrawRect must leave the ImageRef owning its image. The error path
 // used to unref the input, so the later Close was a double-unref (#547).
 func TestImageRef_DrawRect_ErrorKeepsImage(t *testing.T) {

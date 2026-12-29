@@ -60,13 +60,22 @@ int icc_transform(VipsImage *in, VipsImage **out, const char *output_profile, co
 // Conversion
 
 // background_for_bands fills vec with a background vector sized to the
-// image's band count and returns the element count; libvips rejects
-// vectors longer than the band count (e.g. "linear: vector must have 1
-// or 2 elements" for greyscale images). Greyscale images take the R
-// value as the grey level: 1 band -> {r}, 2 bands -> {r, a}.
-static int background_for_bands(VipsImage *in, double vec[4], double r,
-                                double g, double b, double a) {
-  switch (in->Bands) {
+// band count and returns the element count; libvips rejects vectors
+// longer than the band count (e.g. "linear: vector must have 1 or 2
+// elements" for greyscale images). Greyscale images take the R value as
+// the grey level: 1 band -> {r}, 2 bands -> {r, a}. The 8-bit colour is
+// scaled up for 16-bit images.
+static int background_for_bands(VipsInterpretation type, int bands,
+                                double vec[4], double r, double g, double b,
+                                double a) {
+  if (is_16bit(type)) {
+    r = 65535 * r / 255;
+    g = 65535 * g / 255;
+    b = 65535 * b / 255;
+    a = 65535 * a / 255;
+  }
+
+  switch (bands) {
   case 1:
     vec[0] = r;
     return 1;
@@ -88,6 +97,36 @@ static int background_for_bands(VipsImage *in, double vec[4], double r,
   }
 }
 
+int flatten_image(VipsImage *in, VipsImage **out, double r, double g,
+                  double b) {
+  // The background covers every band but the alpha.
+  double background[4];
+  int n = background_for_bands(in->Type, in->Bands == 2 ? 1 : 3, background, r,
+                               g, b, 255);
+  VipsArrayDouble *vipsBackground = vips_array_double_new(background, n);
+
+  int code = vips_flatten(in, out, "background", vipsBackground, NULL);
+
+  vips_area_unref(VIPS_AREA(vipsBackground));
+  return code;
+}
+
+int insert_image_background(VipsImage *in, VipsImage *sub, VipsImage **out,
+                            int x, int y, int expand, double r, double g,
+                            double b, double a) {
+  // libvips expands a single band image to the band count of the other one.
+  double background[4];
+  int n = background_for_bands(in->Type, VIPS_MAX(in->Bands, sub->Bands),
+                               background, r, g, b, a);
+  VipsArrayDouble *vipsBackground = vips_array_double_new(background, n);
+
+  int code = vips_insert(in, sub, out, x, y, "expand", expand, "background",
+                         vipsBackground, NULL);
+
+  vips_area_unref(VIPS_AREA(vipsBackground));
+  return code;
+}
+
 int embed_image(VipsImage *in, VipsImage **out, int left, int top, int width,
                 int height, int extend) {
   return vips_embed(in, out, left, top, width, height, "extend", extend, NULL);
@@ -97,7 +136,7 @@ int embed_image_background(VipsImage *in, VipsImage **out, int left, int top, in
                 int height, double r, double g, double b, double a) {
 
   double background[4];
-  int n = background_for_bands(in, background, r, g, b, a);
+  int n = background_for_bands(in->Type, in->Bands, background, r, g, b, a);
   VipsArrayDouble *vipsBackground = vips_array_double_new(background, n);
 
   int code = vips_embed(in, out, left, top, width, height,
@@ -145,7 +184,7 @@ int embed_multi_page_image(VipsImage *in, VipsImage **out, int left, int top, in
 int embed_multi_page_image_background(VipsImage *in, VipsImage **out, int left, int top, int width,
                                    int height, double r, double g, double b, double a) {
   double background[4];
-  int n = background_for_bands(in, background, r, g, b, a);
+  int n = background_for_bands(in->Type, in->Bands, background, r, g, b, a);
   VipsArrayDouble *vipsBackground = vips_array_double_new(background, n);
 
   VipsObject *base = VIPS_OBJECT(vips_image_new());
@@ -189,15 +228,8 @@ int embed_multi_page_image_background(VipsImage *in, VipsImage **out, int left, 
 int similarity(VipsImage *in, VipsImage **out, double scale, double angle,
                double r, double g, double b, double a, double idx, double idy,
                double odx, double ody) {
-  if (is_16bit(in->Type)) {
-    r = 65535 * r / 255;
-    g = 65535 * g / 255;
-    b = 65535 * b / 255;
-    a = 65535 * a / 255;
-  }
-
   double background[4];
-  int n = background_for_bands(in, background, r, g, b, a);
+  int n = background_for_bands(in->Type, in->Bands, background, r, g, b, a);
   VipsArrayDouble *vipsBackground = vips_array_double_new(background, n);
 
   int code = vips_similarity(in, out, "scale", scale, "angle", angle,
@@ -284,15 +316,8 @@ int text(VipsImage **out, TextOptions *o) {
 
 int draw_rect(VipsImage *in, double r, double g, double b, double a, int left,
               int top, int width, int height, int fill) {
-  if (is_16bit(in->Type)) {
-    r = 65535 * r / 255;
-    g = 65535 * g / 255;
-    b = 65535 * b / 255;
-    a = 65535 * a / 255;
-  }
-
   double ink[4];
-  int n = background_for_bands(in, ink, r, g, b, a);
+  int n = background_for_bands(in->Type, in->Bands, ink, r, g, b, a);
   return vips_draw_rect(in, ink, n, left, top, width, height, "fill", fill,
                         NULL);
 }

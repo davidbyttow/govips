@@ -308,6 +308,41 @@ const (
 	InterestingLast      Interesting = C.VIPS_INTERESTING_LAST
 )
 
+// https://libvips.github.io/libvips/API/current/libvips-conversion.html#vips-flatten
+func vipsFlatten(in *C.VipsImage, backgroundColor *Color) (*C.VipsImage, error) {
+	if backgroundColor == nil {
+		return vipsGenFlatten(in, nil)
+	}
+
+	incOpCounter("flatten")
+	var out *C.VipsImage
+
+	if err := C.flatten_image(in, &out, C.double(backgroundColor.R),
+		C.double(backgroundColor.G), C.double(backgroundColor.B)); err != 0 {
+		return nil, handleImageError(out)
+	}
+
+	return out, nil
+}
+
+// https://libvips.github.io/libvips/API/current/libvips-conversion.html#vips-insert
+func vipsInsert(in *C.VipsImage, sub *C.VipsImage, x, y int, expand bool, backgroundColor *ColorRGBA) (*C.VipsImage, error) {
+	if backgroundColor == nil {
+		return vipsGenInsert(in, sub, x, y, &InsertOptions{Expand: &expand})
+	}
+
+	incOpCounter("insert")
+	var out *C.VipsImage
+
+	if err := C.insert_image_background(in, sub, &out, C.int(x), C.int(y),
+		C.int(boolToInt(expand)), C.double(backgroundColor.R), C.double(backgroundColor.G),
+		C.double(backgroundColor.B), C.double(backgroundColor.A)); err != 0 {
+		return nil, handleImageError(out)
+	}
+
+	return out, nil
+}
+
 // https://libvips.github.io/libvips/API/current/libvips-conversion.html#vips-embed
 func vipsEmbed(in *C.VipsImage, left, top, width, height int, extend ExtendStrategy) (*C.VipsImage, error) {
 	incOpCounter("embed")

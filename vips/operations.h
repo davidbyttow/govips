@@ -27,6 +27,11 @@ int icc_transform(VipsImage *in, VipsImage **out, const char *output_profile,
 // Conversion
 // https://libvips.github.io/libvips/API/current/libvips-conversion.html
 
+int flatten_image(VipsImage *in, VipsImage **out, double r, double g,
+                  double b);
+int insert_image_background(VipsImage *in, VipsImage *sub, VipsImage **out,
+                            int x, int y, int expand, double r, double g,
+                            double b, double a);
 int embed_image(VipsImage *in, VipsImage **out, int left, int top, int width,
                 int height, int extend);
 int embed_image_background(VipsImage *in, VipsImage **out, int left, int top,
