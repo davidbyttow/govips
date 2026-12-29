@@ -137,13 +137,13 @@ int label(VipsImage *in, VipsImage **out, LabelOptions *o);
 int resize_image(VipsImage *in, VipsImage **out, double scale, gdouble vscale,
                  int kernel);
 int thumbnail(const char *filename, VipsImage **out, int width, int height,
-                    int crop, int size);
+              int crop, int size, int fail_on);
 int thumbnail_image(VipsImage *in, VipsImage **out, int width, int height,
                     int crop, int size);
 int thumbnail_buffer(void *buf, size_t len, VipsImage **out, int width,
                     int height, int crop, int size);
 int thumbnail_buffer_with_option(void *buf, size_t len, VipsImage **out,
                     int width, int height, int crop, int size,
-                    const char *option_string);
+                    const char *option_string, int fail_on);
 
 #endif // OPERATIONS_H

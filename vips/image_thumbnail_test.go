@@ -1,9 +1,52 @@
 package vips
 
 import (
-	"github.com/stretchr/testify/assert"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
+
+func TestThumbnailFailOnError(t *testing.T) {
+	data, err := os.ReadFile(resources + "png-24bit.png")
+	require.NoError(t, err)
+	data = data[:len(data)/3]
+	path := filepath.Join(t.TempDir(), "incomplete.png")
+	require.NoError(t, os.WriteFile(path, data, 0600))
+
+	for _, tc := range []struct {
+		name   string
+		strict bool
+	}{
+		{"strict", true},
+		{"tolerant", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			params := &ImportParams{}
+			params.FailOnError.Set(tc.strict)
+			check := func(img *ImageRef, err error) {
+				t.Helper()
+				if img != nil {
+					defer img.Close()
+					// Thumbnail decoding can be deferred until the pixels are read.
+					if err == nil {
+						_, err = img.ToBytes()
+					}
+				}
+				if tc.strict {
+					assert.Error(t, err)
+				} else {
+					assert.NoError(t, err)
+					assert.NotNil(t, img)
+				}
+			}
+			check(LoadThumbnailFromBuffer(data, 36, 36, InterestingNone, SizeBoth, params))
+			check(LoadThumbnailFromFile(path, 36, 36, InterestingNone, SizeBoth, params))
+		})
+	}
+}
 
 func TestThumbnail_NoCrop(t *testing.T) {
 	goldenCreateTest(t, resources+"jpg-8bit-grey-icc-dot-gain.jpg",
