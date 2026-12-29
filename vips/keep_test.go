@@ -532,9 +532,8 @@ func TestExportWebp_HonorsIccProfile(t *testing.T) {
 	assertNoNewImageRefs(t, before)
 }
 
-// When Keep is set it alone decides whether ICC is written; the profile
-// source (IccProfile, or else the image's own, e.g. from
-// OptimizeICCProfile) only chooses which profile.
+// Keep filters the image's metadata. A caller-supplied profile replaces
+// the image's profile independently of that filter (#561).
 func TestExportKeep_WebpProfilePrecedence(t *testing.T) {
 	require.NoError(t, Startup(nil))
 	if !keepSupported() {
@@ -553,14 +552,6 @@ func TestExportKeep_WebpProfilePrecedence(t *testing.T) {
 		require.NoError(t, err)
 		return readKeepMeta(t, buf)
 	}
-	streamWithProfile := func(keep ForeignKeep) keepMeta {
-		p := NewWebpExportParams()
-		p.IccProfile = resources + "sRGB.icc"
-		p.Keep = keep
-		var w bytes.Buffer
-		require.NoError(t, plain.SaveToWriterWebp(&w, p))
-		return readKeepMeta(t, w.Bytes())
-	}
 
 	t.Run("optimized profile dropped without icc", func(t *testing.T) {
 		assert.False(t, exportOptimized(ForeignKeepNone).ICC)
@@ -568,25 +559,32 @@ func TestExportKeep_WebpProfilePrecedence(t *testing.T) {
 	t.Run("optimized profile kept with icc", func(t *testing.T) {
 		assert.True(t, exportOptimized(ForeignKeepIcc).ICC)
 	})
-	t.Run("explicit profile dropped without icc", func(t *testing.T) {
-		m := streamWithProfile(ForeignKeepExif)
-		assert.False(t, m.ICC)
-		assert.True(t, m.Exif)
-	})
-	t.Run("explicit profile embedded with icc", func(t *testing.T) {
-		p := NewWebpExportParams()
-		p.IccProfile = resources + "sRGB.icc"
-		p.Keep = ForeignKeepIcc
-		var w bytes.Buffer
-		require.NoError(t, plain.SaveToWriterWebp(&w, p))
-		out, err := NewImageFromBuffer(w.Bytes())
-		require.NoError(t, err)
-		defer out.Close()
-		want, err := os.ReadFile(resources + "sRGB.icc")
-		require.NoError(t, err)
-		// The explicit profile replaces the source's own.
-		assert.Equal(t, want, out.GetICCProfile())
-	})
+	want, err := os.ReadFile(resources + "sRGB.icc")
+	require.NoError(t, err)
+	require.NotEqual(t, want, plain.GetICCProfile())
+	for _, tc := range []struct {
+		name string
+		keep ForeignKeep
+		exif bool
+	}{
+		{"explicit profile with none", ForeignKeepNone, false},
+		{"explicit profile with exif", ForeignKeepExif, true},
+		{"explicit profile with icc", ForeignKeepIcc, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := NewWebpExportParams()
+			p.IccProfile = resources + "sRGB.icc"
+			p.Keep = tc.keep
+			buf, _, err := plain.ExportWebp(p)
+			require.NoError(t, err)
+			var w bytes.Buffer
+			require.NoError(t, plain.SaveToWriterWebp(&w, p))
+			assert.True(t, bytes.Equal(buf, w.Bytes()), "buffer and streaming WebP differ")
+			assert.Equal(t, keepMeta{ICC: true, Exif: tc.exif}, readKeepMeta(t, buf))
+			icc, _ := reloadWebp(t, buf)
+			assert.Equal(t, want, icc)
+		})
+	}
 
 	optimized.Close()
 	plain.Close()

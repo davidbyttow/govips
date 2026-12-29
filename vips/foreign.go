@@ -35,7 +35,7 @@ const (
 // than C.VIPS_FOREIGN_KEEP_* because those macros don't exist in the
 // libvips 8.14 headers govips still builds against.
 const (
-	// ForeignKeepNone keeps no metadata. It is a Go-only sentinel (like
+	// ForeignKeepNone keeps no source metadata. It is a Go-only sentinel (like
 	// KernelAuto) translated to VIPS_FOREIGN_KEEP_NONE (0) before reaching
 	// libvips, because the zero value of the Keep fields means "unset".
 	// It is a high bit rather than -1 so that it still composes with |.
@@ -602,16 +602,10 @@ func newSaveParamsWebP(in *C.VipsImage, params WebpExportParams) (C.struct_SaveP
 		return p, noop, err
 	}
 
-	iccProfile := params.IccProfile
-	if p.keepSet != 0 && ForeignKeep(p.keep)&ForeignKeepIcc == 0 {
-		// An explicit Keep without ICC wins over any profile: libvips
-		// would otherwise embed a supplied profile regardless of keep.
-		iccProfile = ""
-	}
-
 	cleanup := noop
-	if iccProfile != "" {
-		p.webpIccProfile = C.CString(iccProfile)
+	if params.IccProfile != "" {
+		// Keep filters inherited metadata. Let libvips embed an explicit profile.
+		p.webpIccProfile = C.CString(params.IccProfile)
 		profile := p.webpIccProfile
 		cleanup = func() { C.free(unsafe.Pointer(profile)) }
 	}

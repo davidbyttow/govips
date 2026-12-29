@@ -153,3 +153,25 @@ func TestLoadImageFromFileDirectRejectsNULFilename(t *testing.T) {
 	assert.Nil(t, img)
 	assert.Contains(t, err.Error(), "filename contains NUL")
 }
+
+func TestLoadImageFromFileDirectReplacedFile(t *testing.T) {
+	require.NoError(t, Startup(nil))
+	filename := filepath.Join(t.TempDir(), "photo.jpg")
+	for _, width := range []int{32, 64} {
+		src, err := Black(width, 8)
+		require.NoError(t, err)
+		data, _, err := src.ExportJpeg(nil)
+		src.Close()
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filename+".tmp", data, 0600))
+		require.NoError(t, os.Rename(filename+".tmp", filename))
+
+		img, err := NewImageFromFileDirect(filename)
+		require.NoError(t, err)
+		got := img.Width()
+		_, err = img.ToBytes()
+		img.Close()
+		require.NoError(t, err)
+		require.Equal(t, width, got)
+	}
+}

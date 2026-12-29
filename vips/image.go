@@ -312,10 +312,10 @@ type WebpExportParams struct {
 	Lossless        bool
 	NearLossless    bool
 	ReductionEffort int
-	// IccProfile is the path of an ICC profile to embed in place of the
-	// image's own (including one set by OptimizeICCProfile). It only tags
-	// the output; pixels are not converted. On libvips 8.15+ it is
-	// embedded even when StripMetadata is set; see Keep.
+	// IccProfile is the path to an ICC profile to embed in place of the
+	// image's own. This tags the output without converting pixels. On
+	// libvips 8.15+ it is embedded even with StripMetadata or a Keep
+	// mask that excludes ForeignKeepIcc.
 	IccProfile   string
 	MinSize      bool
 	MinKeyFrames int
@@ -332,18 +332,10 @@ type WebpExportParams struct {
 	// ExportWebp returns an error if TargetSize is set on an older libvips.
 	TargetSize int
 
-	// Keep selects which metadata to retain (libvips's "keep" option; see
-	// ForeignKeep). The zero value leaves it unset, so StripMetadata decides,
-	// as for the other formats: the image's own ICC profile (including one
-	// set by OptimizeICCProfile) is kept unless StripMetadata is set. A
-	// profile from IccProfile replaces it and, on libvips 8.15+, is
-	// embedded even when StripMetadata is set. When set, Keep takes
-	// precedence over StripMetadata, and it alone decides whether an ICC
-	// profile is written: without ForeignKeepIcc no profile is embedded,
-	// whatever its source. With ForeignKeepIcc, IccProfile is embedded if
-	// set, otherwise the image's own profile.
-	// Requires libvips 8.15+; saving returns an error if Keep is set on an
-	// older libvips.
+	// Keep selects the image metadata to retain, including any profile
+	// set by OptimizeICCProfile. The zero value defers to StripMetadata.
+	// A nonzero value overrides StripMetadata and requires libvips 8.15+.
+	// To omit all ICC profiles, exclude ForeignKeepIcc and leave IccProfile empty.
 	Keep ForeignKeep
 }
 

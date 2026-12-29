@@ -32,8 +32,12 @@ func requireVipsCLI(t *testing.T) {
 
 func vipsCLI(t *testing.T, tool string, args ...string) string {
 	t.Helper()
-	out, err := exec.Command(tool, args...).CombinedOutput()
-	require.NoError(t, err, "%s %v: %s", tool, args, out)
+	// Optional loader warnings on stderr are not part of the pixel or header data.
+	cmd := exec.Command(tool, args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	require.NoError(t, err, "%s %v: %s", tool, args, stderr.String())
 	return strings.TrimSpace(string(out))
 }
 
