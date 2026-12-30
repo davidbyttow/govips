@@ -464,9 +464,15 @@ unsigned long image_get_blob(VipsImage *in, const char *name, const void **data,
 // Label
 
 int label(VipsImage *in, VipsImage **out, LabelOptions *o) {
-  double ones[3] = {1, 1, 1};
+  int alpha = vips_image_hasalpha(in) && (in->Bands == 2 || in->Bands == 4);
+  double ones[4] = {1, 1, 1, 1};
+  double ink[4];
+  // One value per band. The ink itself is opaque.
+  int bands = alpha || in->Bands == 1 ? in->Bands : 3;
+  int n = background_for_bands(in->Type, bands, ink, o->Color[0], o->Color[1],
+                               o->Color[2], 255);
   VipsImage *base = vips_image_new();
-  VipsImage **t = (VipsImage **)vips_object_local_array(VIPS_OBJECT(base), 9);
+  VipsImage **t = (VipsImage **)vips_object_local_array(VIPS_OBJECT(base), 14);
   if (vips_text(&t[0], o->Text, "font", o->Font, "width", o->Width, "height",
                 o->Height, "align", o->Align, NULL) ||
       vips_linear1(t[0], &t[1], o->Opacity, 0.0, NULL) ||
@@ -477,20 +483,29 @@ int label(VipsImage *in, VipsImage **out, LabelOptions *o) {
     return -1;
   }
   if (vips_black(&t[4], 1, 1, NULL) ||
-      vips_linear(t[4], &t[5], ones, o->Color, 3, NULL) ||
-      vips_cast(t[5], &t[6], VIPS_FORMAT_UCHAR, NULL) ||
+      vips_linear(t[4], &t[5], ones, ink, n, NULL) ||
+      vips_cast(t[5], &t[6], in->BandFmt, NULL) ||
       vips_copy(t[6], &t[7], "interpretation", in->Type, NULL) ||
       vips_embed(t[7], &t[8], 0, 0, in->Xsize, in->Ysize, "extend",
                  VIPS_EXTEND_COPY, NULL)) {
     g_object_unref(base);
     return -1;
   }
-  if (vips_ifthenelse(t[3], t[8], in, out, "blend", TRUE, NULL)) {
-    g_object_unref(base);
-    return -1;
+  int code;
+  if (alpha) {
+    // Blend premultiplied, or the colour under transparent pixels darkens the
+    // text. The last step keeps every pixel outside the text as it was.
+    code = vips_premultiply(in, &t[9], NULL) ||
+           vips_ifthenelse(t[3], t[8], t[9], &t[10], "blend", TRUE, NULL) ||
+           vips_unpremultiply(t[10], &t[11], NULL) ||
+           vips_rint(t[11], &t[12], NULL) ||
+           vips_cast(t[12], &t[13], in->BandFmt, NULL) ||
+           vips_ifthenelse(t[3], t[13], in, out, NULL);
+  } else {
+    code = vips_ifthenelse(t[3], t[8], in, out, "blend", TRUE, NULL);
   }
   g_object_unref(base);
-  return 0;
+  return code ? -1 : 0;
 }
 
 // Resample
