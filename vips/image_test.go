@@ -691,6 +691,48 @@ func TestImageRef_Label(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// hasPoint reports whether any pixel of the image has the wanted value.
+func hasPoint(t *testing.T, img *ImageRef, want []float64) bool {
+	for y := 0; y < img.Height(); y++ {
+		for x := 0; x < img.Width(); x++ {
+			point, err := img.GetPoint(x, y)
+			require.NoError(t, err)
+			if assert.ObjectsAreEqual(want, point) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// A half transparent label on a transparent image keeps its color, and the
+// pixels around it stay as they were.
+func TestImageRef_Label_Transparent(t *testing.T) {
+	require.NoError(t, Startup(nil))
+
+	img, err := Black(64, 64)
+	require.NoError(t, err)
+	defer img.Close()
+	require.NoError(t, img.ToColorSpace(InterpretationSRGB))
+	require.NoError(t, img.AddAlpha())
+	require.NoError(t, img.Linear([]float64{1, 1, 1, 0}, []float64{10, 20, 30, 0}))
+	require.NoError(t, img.Cast(BandFormatUchar))
+
+	require.NoError(t, img.Label(&LabelParams{
+		Text:    "H",
+		Font:    DefaultFont,
+		Width:   ValueOf(48),
+		Height:  ValueOf(48),
+		Opacity: 0.6,
+		Color:   Color{R: 255, G: 128, B: 0},
+	}))
+	assert.True(t, hasPoint(t, img, []float64{255, 128, 0, 153}), "no pixel has the label color")
+
+	point, err := img.GetPoint(63, 63)
+	require.NoError(t, err)
+	assert.Equal(t, []float64{10, 20, 30, 0}, point)
+}
+
 func TestImageRef_Composite(t *testing.T) {
 	require.NoError(t, Startup(nil))
 
@@ -873,6 +915,21 @@ func TestImageRef_BackgroundColor(t *testing.T) {
 			point, err := img.GetPoint(9, 0)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, point)
+		})
+
+		t.Run("Label "+tt.name, func(t *testing.T) {
+			img := newImage(t)
+			require.NoError(t, img.Embed(0, 0, 64, 64, ExtendBlack))
+			require.NoError(t, img.Label(&LabelParams{
+				Text:    "H",
+				Font:    DefaultFont,
+				Width:   ValueOf(48),
+				Height:  ValueOf(48),
+				Opacity: 1,
+				Color:   Color{R: 255, G: 128, B: 0},
+			}))
+			assert.Equal(t, len(tt.want), img.Bands())
+			assert.True(t, hasPoint(t, img, tt.want), "no pixel has the label color")
 		})
 
 		if !tt.alpha {
