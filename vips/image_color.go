@@ -22,11 +22,7 @@ func (r *ImageRef) ToColorSpace(interpretation Interpretation) error {
 // Flatten removes the alpha channel from the image and replaces it with the background color
 func (r *ImageRef) Flatten(backgroundColor *Color) error {
 	defer runtime.KeepAlive(r)
-	opts := &FlattenOptions{}
-	if backgroundColor != nil {
-		opts.Background = []float64{float64(backgroundColor.R), float64(backgroundColor.G), float64(backgroundColor.B)}
-	}
-	out, err := vipsGenFlatten(r.image, opts)
+	out, err := vipsFlatten(r.image, backgroundColor)
 	if err != nil {
 		return err
 	}

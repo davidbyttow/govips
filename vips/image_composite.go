@@ -33,11 +33,7 @@ func (r *ImageRef) Composite(overlay *ImageRef, mode BlendMode, x, y int) error 
 func (r *ImageRef) Insert(sub *ImageRef, x, y int, expand bool, background *ColorRGBA) error {
 	defer runtime.KeepAlive(r)
 	defer runtime.KeepAlive(sub)
-	insertOpts := &InsertOptions{Expand: &expand}
-	if background != nil {
-		insertOpts.Background = []float64{float64(background.R), float64(background.G), float64(background.B), float64(background.A)}
-	}
-	out, err := vipsGenInsert(r.image, sub.image, x, y, insertOpts)
+	out, err := vipsInsert(r.image, sub.image, x, y, expand, background)
 	if err != nil {
 		return err
 	}
