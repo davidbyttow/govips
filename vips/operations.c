@@ -114,9 +114,11 @@ int flatten_image(VipsImage *in, VipsImage **out, double r, double g,
 int insert_image_background(VipsImage *in, VipsImage *sub, VipsImage **out,
                             int x, int y, int expand, double r, double g,
                             double b, double a) {
-  // libvips expands a single band image to the band count of the other one.
+  // libvips expands a single band image to the band count of the other one,
+  // and the result is 16-bit when one of the images is.
   double background[4];
-  int n = background_for_bands(in->Type, VIPS_MAX(in->Bands, sub->Bands),
+  VipsInterpretation type = is_16bit(sub->Type) ? sub->Type : in->Type;
+  int n = background_for_bands(type, VIPS_MAX(in->Bands, sub->Bands),
                                background, r, g, b, a);
   VipsArrayDouble *vipsBackground = vips_array_double_new(background, n);
 

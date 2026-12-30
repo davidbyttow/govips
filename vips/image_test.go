@@ -890,6 +890,42 @@ func TestImageRef_BackgroundColor(t *testing.T) {
 	}
 }
 
+// Insert takes the band count and the bit depth of the canvas from both images.
+func TestImageRef_Insert_BackgroundColor_MixedDepth(t *testing.T) {
+	require.NoError(t, Startup(nil))
+
+	// newImage returns a black 1x1 image.
+	newImage := func(t *testing.T, space Interpretation, alpha bool) *ImageRef {
+		img, err := Black(1, 1)
+		require.NoError(t, err)
+		t.Cleanup(img.Close)
+		require.NoError(t, img.ToColorSpace(InterpretationSRGB))
+		require.NoError(t, img.ToColorSpace(space))
+		if alpha {
+			require.NoError(t, img.AddAlpha())
+		}
+		return img
+	}
+	grey := func(t *testing.T) *ImageRef { return newImage(t, InterpretationBW, false) }
+	rgba16 := func(t *testing.T) *ImageRef { return newImage(t, InterpretationRGB16, true) }
+
+	for _, tt := range []struct {
+		name      string
+		base, sub func(t *testing.T) *ImageRef
+	}{
+		{"rgb alpha 16 bit into grey", grey, rgba16},
+		{"grey into rgb alpha 16 bit", rgba16, grey},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			img := tt.base(t)
+			require.NoError(t, img.Insert(tt.sub(t), 2, 0, true, &ColorRGBA{R: 128, G: 64, B: 32, A: 255}))
+			point, err := img.GetPoint(1, 0)
+			require.NoError(t, err)
+			assert.Equal(t, []float64{32896, 16448, 8224, 65535}, point)
+		})
+	}
+}
+
 // A failed DrawRect must leave the ImageRef owning its image. The error path
 // used to unref the input, so the later Close was a double-unref (#547).
 func TestImageRef_DrawRect_ErrorKeepsImage(t *testing.T) {
